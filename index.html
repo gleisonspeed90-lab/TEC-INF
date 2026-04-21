@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Gestor Wi-Fi + QR Scanner | Notas Local</title>
+    <!-- Bibliotecas principais -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+        }
+
+        body {
+            background: #f1f5f9;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Container principal com estilo de card */
+        .app-container {
+            max-width: 700px;
+            width: 100%;
+            background: white;
+            border-radius: 2rem;
+            box-shadow: 0 20px 35px -12px rgba(0,0,0,0.2);
+            overflow: hidden;
+            transition: all 0.2s ease;
+        }
+
+        /* Cabeçalho */
+        .header {
+            background: linear-gradient(135deg, #0f172a, #1e293b);
+            padding: 1.5rem 1.8rem;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 1.7rem;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 600;
+        }
+
+        .header p {
+            opacity: 0.8;
+            font-size: 0.85rem;
+            margin-top: 6px;
+        }
+
+        /* Tabs estilo moderno */
+        .tabs {
+            display: flex;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 0 1rem;
+        }
+
+        .tab-btn {
+            flex: 1;
+            background: transparent;
+            border: none;
+            padding: 1rem 0.5rem;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            color: #475569;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            border-bottom: 3px solid transparent;
+        }
+
+        .tab-btn i {
+            font-size: 1.2rem;
+        }
+
+        .tab-btn.active {
+            color: #2563eb;
+            border-bottom-color: #2563eb;
+            background: #eff6ff;
+        }
+
+        .tab-pane {
+            display: none;
+            padding: 1.8rem;
+            animation: fadeIn 0.25s ease;
+        }
+
+        .tab-pane.active-pane {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px);}
+            to { opacity: 1; transform: translateY(0);}
+        }
+
+        /* QR Reader area */
+        .reader-section {
+            background: #fef9e3;
+            border-radius: 1.5rem;
+            padding: 1rem;
+            margin-bottom: 1.5rem;
+            border: 1px solid #fde68a;
+        }
+
+        #qr-reader {
+            width: 100%;
+            border-radius: 1rem;
+            overflow: hidden;
+            background: #000;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 12px;
+            margin: 15px 0 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            background: #2563eb;
+            border: none;
+            color: white;
+            padding: 10px 18px;
+            border-radius: 60px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+        }
+
+        button.secondary {
+            background: #475569;
+        }
+
+        button.danger {
+            background: #dc2626;
+        }
+
+        button.success {
+            background: #16a34a;
+        }
+
+        button.outline {
+            background: transparent;
+            border: 1px solid #cbd5e1;
+            color: #1e293b;
+        }
+
+        button.outline:hover {
+            background: #f1f5f9;
+        }
+
+        button:hover {
+            filter: brightness(0.95);
+            transform: scale(0.98);
+        }
+
+        /* Cards de Wi-Fi */
+        .wifi-list {
+            margin-top: 20px;
+            max-height: 380px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .wifi-card {
+            background: #f9fafb;
+            border-radius: 1.2rem;
+            padding: 0.9rem 1rem;
+            border-left: 6px solid #3b82f6;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+            transition: 0.1s;
+        }
+
+        .wifi-card strong {
+            font-size: 1.05rem;
+            display: block;
+            margin-bottom: 6px;
+        }
+
+        .wifi-detail {
+            font-size: 0.8rem;
+            color: #334155;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 6px;
+        }
+
+        .wifi-actions {
+            margin-top: 10px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .small-btn {
+            background: #e2e8f0;
+            color: #1e293b;
+            padding: 5px 12px;
+            font-size: 0.7rem;
+            border-radius: 30px;
+        }
+
+        /* Formulários */
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        label {
+            font-weight: 600;
+            display: block;
+            margin-bottom: 5px;
+            color: #0f172a;
+        }
+
+        input, textarea {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1px solid #cbd5e1;
+            border-radius: 1rem;
+            font-size: 0.9rem;
+            transition: 0.2s;
+        }
+
+        input:focus, textarea:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgba(59,130,246,0.2);
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        .info-message {
+            background: #dbeafe;
+            padding: 10px;
+            border-radius: 1rem;
+            font-size: 0.8rem;
+            color: #1e40af;
+            margin: 15px 0;
+        }
+
+        hr {
+            margin: 15px 0;
+            border-color: #e2e8f0;
+        }
+
+        .endereco-preview {
+            background: #f1f5f9;
+            padding: 12px;
+            border-radius: 1rem;
+            font-size: 0.9rem;
+            white-space: pre-wrap;
+        }
+
+        footer {
+            background: #f1f5f9;
+            text-align: center;
+            padding: 12px;
+            font-size: 0.7rem;
+            color: #475569;
+            border-top: 1px solid #e2e8f0;
+        }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <div class="header">
+        <h1><i class="fas fa-qrcode"></i> Wi-Fi Manager Pro</h1>
+        <p>Leia QR Codes, salve redes Wi-Fi + Bloco de notas por local</p>
+    </div>
+
+    <div class="tabs">
+        <button class="tab-btn active" data-tab="tab-qr"><i class="fas fa-camera"></i> Leitor QR</button>
+        <button class="tab-btn" data-tab="tab-wifi"><i class="fas fa-wifi"></i> Minhas Redes</button>
+        <button class="tab-btn" data-tab="tab-notes"><i class="fas fa-sticky-note"></i> Bloco Notas Local</button>
+    </div>
+
+    <!-- Aba 1: Leitor QR Code + extrair Wi-Fi -->
+    <div id="tab-qr" class="tab-pane active-pane">
+        <div class="reader-section">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <h3><i class="fas fa-scan"></i> Escaneie QR Code</h3>
+                <button id="stopScannerBtn" class="outline" style="padding: 6px 12px;"><i class="fas fa-stop"></i> Parar</button>
+            </div>
+            <div id="qr-reader" style="width:100%; margin-top:12px;"></div>
+            <div class="btn-group">
+                <button id="startScannerBtn"><i class="fas fa-play"></i> Iniciar Câmera</button>
+                <button id="clearResultBtn" class="secondary"><i class="fas fa-trash-alt"></i> Limpar</button>
+            </div>
+            <div id="qr-result" class="info-message" style="background:#e6f7e6; display:none;">
+                <strong>📡 Resultado lido:</strong> <span id="decodedText"></span>
+            </div>
+            <div id="wifi-auto-save-message" style="font-size:0.8rem; color:#0f3b2c;"></div>
+        </div>
+        <div class="info-message">
+            <i class="fas fa-info-circle"></i> QR Codes no formato <strong>WIFI:S:<SSID>;T:<WPA|WEP|nopass>;P:<senha>;;</strong> serão detectados e salvos automaticamente na aba "Minhas Redes". QR Codes com texto simples também aparecem.
+        </div>
+        <button id="manualWifiFromTextBtn" class="success" style="width:100%;"><i class="fas fa-plus-circle"></i> Adicionar rede manualmente</button>
+    </div>
+
+    <!-- Aba 2: Gerenciador de Redes Wi-Fi -->
+    <div id="tab-wifi" class="tab-pane">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 18px;">
+            <h3><i class="fas fa-network-wired"></i> Redes salvas</h3>
+            <button id="addWifiBtn" class="success" style="padding: 6px 14px;"><i class="fas fa-plus"></i> Nova Rede</button>
+        </div>
+        <div id="wifi-list-container" class="wifi-list">
+            <!-- Redes serão injetadas dinamicamente -->
+            <div style="text-align: center; color: #94a3b8;">Nenhuma rede salva. Adicione escaneando QR ou manualmente.</div>
+        </div>
+        <!-- Modal interno simples para adicionar/editar rede (inline dialog) -->
+        <div id="wifiModal" style="display: none; background: white; border-radius: 1.5rem; padding: 1rem; margin-top: 1rem; border: 1px solid #cbd5e1; box-shadow: 0 4px 12px rgba(0,0,0,0.1);">
+            <h4 id="modalTitle">Adicionar Rede Wi-Fi</h4>
+            <input type="text" id="wifiSsid" placeholder="SSID (nome da rede)" style="margin-bottom: 12px;">
+            <input type="text" id="wifiPassword" placeholder="Senha (deixe vazio se aberta)">
+            <select id="wifiEncryption" style="width:100%; padding: 12px; border-radius: 1rem; margin: 12px 0; border:1px solid #cbd5e1;">
+                <option value="WPA">WPA/WPA2</option>
+                <option value="WEP">WEP</option>
+                <option value="nopass">Sem senha (Aberta)</option>
+            </select>
+            <div class="btn-group">
+                <button id="saveWifiBtn" class="success">Salvar</button>
+                <button id="cancelWifiBtn" class="secondary">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Aba 3: Bloco de Notas com endereço do local integrado -->
+    <div id="tab-notes" class="tab-pane">
+        <h3><i class="fas fa-map-pin"></i> Endereço do Local & Anotações</h3>
+        <div class="form-group">
+            <label><i class="fas fa-location-dot"></i> Endereço / Localização</label>
+            <input type="text" id="localAddress" placeholder="Ex: Rua das Flores, 123, Loja 5 - Centro" value="">
+        </div>
+        <div class="form-group">
+            <label><i class="fas fa-pen"></i> Bloco de notas (informações adicionais)</label>
+            <textarea id="localNotes" placeholder="Detalhes importantes, ponto de referência, horário de funcionamento, dicas de acesso..."></textarea>
+        </div>
+        <div class="btn-group">
+            <button id="saveNotesBtn"><i class="fas fa-save"></i> Salvar Notas & Endereço</button>
+            <button id="clearNotesBtn" class="outline"><i class="fas fa-eraser"></i> Limpar</button>
+        </div>
+        <hr>
+        <div class="endereco-preview">
+            <strong>📌 Informações salvas:</strong><br>
+            <span id="previewAddress">Nenhum endereço salvo</span><br>
+            <span id="previewNotes">—</span>
+        </div>
+        <div class="info-message" style="margin-top: 1rem;">
+            <i class="fas fa-database"></i> Dados armazenados localmente (LocalStorage). Ao trocar de dispositivo, exporte manualmente se desejar.
+        </div>
+    </div>
+    <footer>
+        <i class="fas fa-shield-alt"></i> Armazenamento local seguro | QR Codes Wi-Fi compatíveis
+    </footer>
+</div>
+
+<script>
+    // ---------- Gerenciamento de Estado ----------
+    let wifiNetworks = [];    // array de objetos { ssid, password, encryption, id }
+    let nextWifiId = 1;
+    let html5QrCode = null;
+    let isScannerActive = false;
+    let currentEditingId = null;  // usado no modal de edição
+
+    // Carregar dados do localStorage
+    function loadData() {
+        const storedWifi = localStorage.getItem("wifi_networks");
+        if (storedWifi) {
+            wifiNetworks = JSON.parse(storedWifi);
+            if (wifiNetworks.length > 0) {
+                nextWifiId = Math.max(...wifiNetworks.map(w => w.id), 0) + 1;
+            } else {
+                nextWifiId = 1;
+            }
+        } else {
+            // Redes de exemplo
+            wifiNetworks = [];
+            nextWifiId = 1;
+        }
+
+        // Carregar endereço e notas
+        const savedAddress = localStorage.getItem("local_address") || "";
+        const savedNotes = localStorage.getItem("local_notes") || "";
+        document.getElementById("localAddress").value = savedAddress;
+        document.getElementById("localNotes").value = savedNotes;
+        updatePreviewNotes();
+
+        renderWifiList();
+    }
+
+    function saveWifiToLocal() {
+        localStorage.setItem("wifi_networks", JSON.stringify(wifiNetworks));
+        renderWifiList();
+    }
+
+    function saveAddressAndNotes() {
+        const address = document.getElementById("localAddress").value;
+        const notes = document.getElementById("localNotes").value;
+        localStorage.setItem("local_address", address);
+        localStorage.setItem("local_notes", notes);
+        updatePreviewNotes();
+        showToastMessage("Endereço e notas salvos!", 1500);
+    }
+
+    function updatePreviewNotes() {
+        const address = localStorage.getItem("local_address") || "";
+        const notes = localStorage.getItem("local_notes") || "";
+        document.getElementById("previewAddress").innerText = address || "Nenhum endereço cadastrado";
+        document.getElementById("previewNotes").innerText = notes || "Sem anotações extras";
+    }
+
+    // Adicionar/atualizar rede
+    function addOrUpdateWifi(ssid, password, encryption, id = null) {
+        if (!ssid || ssid.trim() === "") return false;
+        const cleanSsid = ssid.trim();
+        const cleanPass = password ? password.trim() : "";
+        const finalEnc = encryption || "WPA";
+        if (id !== null) {
+            // Editar existente
+            const index = wifiNetworks.findIndex(n => n.id === id);
+            if (index !== -1) {
+                wifiNetworks[index] = { ...wifiNetworks[index], ssid: cleanSsid, password: cleanPass, encryption: finalEnc };
+                saveWifiToLocal();
+                return true;
+            }
+            return false;
+        } else {
+            // Adicionar nova (evitar ssid duplicado? pode permitir, mas opcional)
+            const newId = nextWifiId++;
+            wifiNetworks.push({ id: newId, ssid: cleanSsid, password: cleanPass, encryption: finalEnc });
+            saveWifiToLocal();
+            return true;
+        }
+    }
+
+    function deleteWifi(id) {
+        wifiNetworks = wifiNetworks.filter(n => n.id !== id);
+        saveWifiToLocal();
+        if (currentEditingId === id) closeWifiModal();
+    }
+
+    function renderWifiList() {
+        const container = document.getElementById("wifi-list-container");
+        if (!wifiNetworks.length) {
+            container.innerHTML = `<div style="text-align: center; color: #94a3b8; padding: 20px;"><i class="fas fa-info-circle"></i> Nenhuma rede salva. Adicione via QR ou manual.</div>`;
+            return;
+        }
+        container.innerHTML = "";
+        wifiNetworks.forEach(net => {
+            const card = document.createElement("div");
+            card.className = "wifi-card";
+            let encryptionText = net.encryption === "nopass" ? "🔓 Aberta" : (net.encryption === "WEP" ? "🔐 WEP" : "🔒 WPA/WPA2");
+            let passwordDisplay = net.password ? (net.encryption !== "nopass" ? "••••••" : "Sem senha") : "Sem senha";
+            card.innerHTML = `
+                <strong><i class="fas fa-wifi"></i> ${escapeHtml(net.ssid)}</strong>
+                <div class="wifi-detail">
+                    <span><i class="fas fa-shield-alt"></i> ${encryptionText}</span>
+                    <span><i class="fas fa-key"></i> ${escapeHtml(passwordDisplay)}</span>
+                </div>
+                <div class="wifi-actions">
+                    <button class="small-btn edit-wifi" data-id="${net.id}"><i class="fas fa-edit"></i> Editar</button>
+                    <button class="small-btn delete-wifi" data-id="${net.id}" style="background:#fee2e2; color:#b91c1c;"><i class="fas fa-trash"></i> Excluir</button>
+                    ${net.password && net.encryption !== 'nopass' ? `<button class="small-btn show-pass" data-pass="${escapeHtml(net.password)}" data-ssid="${escapeHtml(net.ssid)}"><i class="fas fa-eye"></i> Mostrar senha</button>` : ''}
+                </div>
+            `;
+            container.appendChild(card);
+        });
+        // Eventos dos botões
+        document.querySelectorAll('.edit-wifi').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const id = parseInt(btn.getAttribute('data-id'));
+                openWifiModalForEdit(id);
+            });
+        });
+        document.querySelectorAll('.delete-wifi').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const id = parseInt(btn.getAttribute('data-id'));
+                if (confirm("Remover esta rede Wi-Fi?")) deleteWifi(id);
+            });
+        });
+        document.querySelectorAll('.show-pass').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const pass = btn.getAttribute('data-pass');
+                const ssid = btn.getAttribute('data-ssid');
+                alert(`Senha da rede "${ssid}": ${pass}`);
+            });
+        });
+    }
+
+    function openWifiModalForEdit(id) {
+        const net = wifiNetworks.find(n => n.id === id);
+        if (net) {
+            document.getElementById("wifiSsid").value = net.ssid;
+            document.getElementById("wifiPassword").value = net.password || "";
+            document.getElementById("wifiEncryption").value = net.encryption;
+            currentEditingId = net.id;
+            document.getElementById("modalTitle").innerText = "Editar Rede Wi-Fi";
+            document.getElementById("wifiModal").style.display = "block";
+        }
+    }
+
+    function openWifiModalForNew() {
+        document.getElementById("wifiSsid").value = "";
+        document.getElementById("wifiPassword").value = "";
+        document.getElementById("wifiEncryption").value = "WPA";
+        currentEditingId = null;
+        document.getElementById("modalTitle").innerText = "Adicionar Rede Wi-Fi";
+        document.getElementById("wifiModal").style.display = "block";
+    }
+
+    function closeWifiModal() {
+        document.getElementById("wifiModal").style.display = "none";
+        currentEditingId = null;
+    }
+
+    function saveCurrentWifiFromModal() {
+        const ssid = document.getElementById("wifiSsid").value.trim();
+        const password = document.getElementById("wifiPassword").value;
+        const encryption = document.getElementById("wifiEncryption").value;
+        if (!ssid) {
+            alert("Informe o SSID da rede!");
+            return;
+        }
+        if (currentEditingId !== null) {
+            addOrUpdateWifi(ssid, password, encryption, currentEditingId);
+        } else {
+            addOrUpdateWifi(ssid, password, encryption);
+        }
+        closeWifiModal();
+    }
+
+    // Detectar e salvar QR code Wi-Fi (formato padrao)
+    function processWifiFromQr(rawText) {
+        // Padrão WIFI:S:<SSID>;T:<WPA|WEP|nopass>;P:<password>;; (pode ter ou não ponto e vírgula final)
+        const regex = /WIFI:S:(.*?);T:(WPA|WEP|nopass);P:(.*?);;/i;
+        const match = rawText.match(regex);
+        if (match) {
+            let ssid = match[1];
+            let enc = match[2].toLowerCase();
+            let password = match[3];
+            // normaliza encryption
+            let encryptionType = "WPA";
+            if (enc === "wep") encryptionType = "WEP";
+            else if (enc === "nopass") encryptionType = "nopass";
+            else encryptionType = "WPA";
+            // Adicionar ou evitar duplicata? Adicionar normalmente
+            const exists = wifiNetworks.some(n => n.ssid === ssid);
+            if (!exists) {
+                addOrUpdateWifi(ssid, password, encryptionType);
+                document.getElementById("wifi-auto-save-message").innerHTML = `<i class="fas fa-check-circle"></i> Rede Wi-Fi "${ssid}" foi salva automaticamente!`;
+                setTimeout(() => { document.getElementById("wifi-auto-save-message").innerHTML = ""; }, 3000);
+            } else {
+                document.getElementById("wifi-auto-save-message").innerHTML = `<i class="fas fa-info-circle"></i> Rede "${ssid}" já existe na lista.`;
+                setTimeout(() => { document.getElementById("wifi-auto-save-message").innerHTML = ""; }, 2500);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    // Inicializar scanner
+    function startQrScanner() {
+        if (isScannerActive) return;
+        const readerElement = document.getElementById("qr-reader");
+        if (html5QrCode) {
+            html5QrCode.clear().catch(e=>console.warn);
+        }
+        html5QrCode = new Html5Qrcode("qr-reader");
+        const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+        html5QrCode.start({ facingMode: "environment" }, config, (decodedText) => {
+            // callback sucesso
+            document.getElementById("qr-result").style.display = "block";
+            document.getElementById("decodedText").innerText = decodedText;
+            const isWifi = processWifiFromQr(decodedText);
+            if (!isWifi) {
+                document.getElementById("wifi-auto-save-message").innerHTML = `<i class="fas fa-qrcode"></i> Texto detectado: "${decodedText.substring(0, 60)}" (não é Wi-Fi padrão)`;
+                setTimeout(() => { if(document.getElementById("wifi-auto-save-message")) document.getElementById("wifi-auto-save-message").innerHTML = ""; }, 3000);
+            }
+        }, (errorMessage) => {
+            // ignorar erros de leitura contínuos
+        }).then(() => {
+            isScannerActive = true;
+        }).catch(err => {
+            console.error("Erro iniciar scanner: ", err);
+            alert("Não foi possível acessar a câmera. Verifique permissões.");
+        });
+    }
+
+    function stopQrScanner() {
+        if (html5QrCode && isScannerActive) {
+            html5QrCode.stop().then(() => {
+                isScannerActive = false;
+            }).catch(e => console.warn);
+        }
+    }
+
+    function clearQrResult() {
+        document.getElementById("qr-result").style.display = "none";
+        document.getElementById("decodedText").innerText = "";
+        document.getElementById("wifi-auto-save-message").innerHTML = "";
+    }
+
+    // Escapar HTML
+    function escapeHtml(str) {
+        if (!str) return "";
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        }).replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, function(c) {
+            return c;
+        });
+    }
+
+    function showToastMessage(msg, duration = 1500) {
+        const toast = document.createElement("div");
+        toast.innerText = msg;
+        toast.style.position = "fixed";
+        toast.style.bottom = "20px";
+        toast.style.left = "50%";
+        toast.style.transform = "translateX(-50%)";
+        toast.style.backgroundColor = "#0f172a";
+        toast.style.color = "white";
+        toast.style.padding = "8px 20px";
+        toast.style.borderRadius = "40px";
+        toast.style.fontSize = "0.8rem";
+        toast.style.zIndex = "999";
+        toast.style.boxShadow = "0 2px 10px rgba(0,0,0,0.2)";
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), duration);
+    }
+
+    // Eventos e inicialização
+    document.addEventListener("DOMContentLoaded", () => {
+        loadData();
+
+        // Tabs
+        const tabBtns = document.querySelectorAll(".tab-btn");
+        const panes = document.querySelectorAll(".tab-pane");
+        tabBtns.forEach(btn => {
+            btn.addEventListener("click", () => {
+                const tabId = btn.getAttribute("data-tab");
+                tabBtns.forEach(b => b.classList.remove("active"));
+                btn.classList.add("active");
+                panes.forEach(pane => pane.classList.remove("active-pane"));
+                document.getElementById(tabId).classList.add("active-pane");
+                // Se sair da aba QR e scanner ativo, podemos manter, mas opcional.
+            });
+        });
+
+        document.getElementById("startScannerBtn").addEventListener("click", startQrScanner);
+        document.getElementById("stopScannerBtn").addEventListener("click", stopQrScanner);
+        document.getElementById("clearResultBtn").addEventListener("click", clearQrResult);
+        document.getElementById("manualWifiFromTextBtn").addEventListener("click", openWifiModalForNew);
+        document.getElementById("addWifiBtn").addEventListener("click", openWifiModalForNew);
+        document.getElementById("saveWifiBtn").addEventListener("click", saveCurrentWifiFromModal);
+        document.getElementById("cancelWifiBtn").addEventListener("click", closeWifiModal);
+        document.getElementById("saveNotesBtn").addEventListener("click", saveAddressAndNotes);
+        document.getElementById("clearNotesBtn").addEventListener("click", () => {
+            if(confirm("Limpar endereço e notas?")){
+                document.getElementById("localAddress").value = "";
+                document.getElementById("localNotes").value = "";
+                saveAddressAndNotes();
+            }
+        });
+        // Ao carregar, garantir que não haja scanner ativo desnecessário
+        window.addEventListener("beforeunload", () => {
+            if(html5QrCode && isScannerActive) html5QrCode.stop().catch(e=>{});
+        });
+    });
+</script>
+</body>
+</html>
